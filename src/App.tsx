@@ -19,7 +19,7 @@ import './App.css'
 
 type CartItem = { id: string; name: string; category: string; price: number; qty: number }
 type Restaurant = { id: string; name: string; city: string; address: string; category: string; rating?: number; source: 'real' | 'starter'; starterName?: string; externalPlaceId?: string; attribution?: string; attributionUrl?: string }
-type Draft = { id: string; restaurant: string; restaurantCity: string; restaurantAddress: string; invoiceNumber: string; customer: string; template: string; total: number; taxRate: number; discount: number; discountType: 'fixed' | 'percent'; delivery: number; packaging: number; billDate?: string; createdAt: string; cart: CartItem[] }
+type Draft = { id: string; restaurant: string; restaurantCity: string; restaurantAddress: string; invoiceNumber: string; customer: string; template: string; total: number; discount: number; discountType: 'fixed' | 'percent'; delivery: number; packaging: number; billDate?: string; createdAt: string; cart: CartItem[] }
 
 const starterBusinessNames = [
   'Indori Zaika Corner', 'Malwa Snacks House', 'Chatori Gali Cafe', 'Poha Junction',
@@ -40,6 +40,41 @@ const menuCatalog = [
   ['Mineral Water', 'Beverages', 25], ['Gulab Jamun', 'Desserts', 75],
   ['Rasmalai', 'Desserts', 90], ['Kulfi', 'Desserts', 70], ['Gajar Halwa', 'Desserts', 100],
 ] as const
+
+const hindiItemNames: Record<string, string> = {
+  Poha: 'पोहा',
+  Jalebi: 'जलेबी',
+  Samosa: 'समोसा',
+  Kachori: 'कचौड़ी',
+  'Aloo Tikki': 'आलू टिक्की',
+  'Dahi Puri': 'दही पुरी',
+  'Pani Puri': 'पानी पुरी',
+  'Pav Bhaji': 'पाव भाजी',
+  'Vada Pav': 'वड़ा पाव',
+  Sandwich: 'सैंडविच',
+  'Veg Thali': 'वेज थाली',
+  'Dal Rice': 'दाल-चावल',
+  'Paneer Butter Masala': 'पनीर बटर मसाला',
+  'Shahi Paneer': 'शाही पनीर',
+  'Chole Bhature': 'छोले भटूरे',
+  'Masala Dosa': 'मसाला डोसा',
+  'Idli Sambar': 'इडली सांभर',
+  'Veg Biryani': 'वेज बिरयानी',
+  'Fried Rice': 'फ्राइड राइस',
+  Noodles: 'नूडल्स',
+  'Masala Chai': 'मसाला चाय',
+  'Cold Coffee': 'कोल्ड कॉफी',
+  Lassi: 'लस्सी',
+  'Fresh Lime Soda': 'नींबू सोडा',
+  'Mango Shake': 'आम शेक',
+  'Mineral Water': 'मिनरल वॉटर',
+  'Gulab Jamun': 'गुलाब जामुन',
+  Rasmalai: 'रसमलाई',
+  Kulfi: 'कुल्फी',
+  'Gajar Halwa': 'गाजर का हलवा',
+}
+
+const getInvoiceItemName = (name: string, useHindi: boolean) => useHindi ? hindiItemNames[name] || name : name
 
 function createStarterProfiles(city: string): Restaurant[] {
   return [...starterBusinessNames]
@@ -81,6 +116,7 @@ const fontStacks: Record<string, string> = {
   Roboto: 'Roboto, Arial, sans-serif',
   'Open Sans': '"Open Sans", Arial, sans-serif',
   Lato: 'Lato, Arial, sans-serif',
+  'Noto Sans Devanagari': '"Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif',
 }
 
 const formatRupees = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(paise / 100)
@@ -102,7 +138,6 @@ function App() {
   const [customer, setCustomer] = useState('')
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [template, setTemplate] = useState(0)
-  const [taxRate, setTaxRate] = useState(0)
   const [discount, setDiscount] = useState(0)
   const [discountType, setDiscountType] = useState<'fixed' | 'percent'>('fixed')
   const [delivery, setDelivery] = useState(0)
@@ -123,9 +158,8 @@ function App() {
   const discountPaise = discountType === 'percent'
     ? Math.round(subtotal * discount / 100)
     : discount * 100
-  const taxable = Math.max(0, subtotal - discountPaise)
-  const tax = Math.round(taxable * taxRate / 100)
-  const total = taxable + tax + delivery * 100 + packaging * 100
+  const discountedSubtotal = Math.max(0, subtotal - discountPaise)
+  const total = discountedSubtotal + delivery * 100 + packaging * 100
 
   const search = useCallback(async (searchQuery: string, type: string) => {
     if (!searchQuery.trim()) return
@@ -228,7 +262,6 @@ function App() {
     setCart([])
     setCustomer('')
     setInvoiceNumber('')
-    setTaxRate(0)
     setDiscount(0)
     setDelivery(0)
     setPackaging(0)
@@ -272,7 +305,6 @@ function App() {
       customer,
       template: templateNames[template],
       total,
-      taxRate,
       discount,
       discountType,
       delivery,
@@ -306,6 +338,7 @@ function App() {
     if (!validateSale() || !receiptRef.current) return
     setToast('Preparing PDF...')
     try {
+      await document.fonts.ready
       const canvas = await html2canvas(receiptRef.current, { scale: 2, backgroundColor: '#ffffff', useCORS: true })
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
       const width = 180
@@ -322,6 +355,7 @@ function App() {
     if (!validateSale() || !receiptRef.current) return
     setToast('Preparing image...')
     try {
+      await document.fonts.ready
       const canvas = await html2canvas(receiptRef.current, { scale: 3, backgroundColor: '#ffffff', useCORS: true })
       const link = document.createElement('a')
       link.download = `billbanao-receipt-${Date.now()}.png`
@@ -477,11 +511,9 @@ function App() {
               </div>
               <div className="totals">
                 <div className="discount-row"><span>Discount</span><select value={discountType} onChange={(e) => setDiscountType(e.target.value as 'fixed' | 'percent')}><option value="fixed">₹ fixed</option><option value="percent">% percent</option></select><input type="number" min="0" value={discount} onChange={(e) => setDiscount(Number(e.target.value))} /></div>
-                <label>Tax rate (%) <input type="number" min="0" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} /></label>
                 <label>Delivery ₹ <input type="number" min="0" value={delivery} onChange={(e) => setDelivery(Number(e.target.value))} /></label>
                 <label>Packaging ₹ <input type="number" min="0" value={packaging} onChange={(e) => setPackaging(Number(e.target.value))} /></label>
                 <div><span>Subtotal</span><strong>{formatRupees(subtotal)}</strong></div>
-                <div><span>Tax</span><strong>{formatRupees(tax)}</strong></div>
                 <div className="grand"><span>Grand total</span><strong>{formatRupees(total)}</strong></div>
               </div>
               <button className="primary full" onClick={saveDraft}>Save invoice draft</button>
@@ -497,11 +529,10 @@ function App() {
                 <div className="receipt-meta"><span>Receipt: {invoiceNumber || '—'}</span><span>{formatBillDate(billDate)}</span></div>
                 {customer && <div className="receipt-meta"><span>Customer: {customer}</span></div>}
                 <div className="receipt-rule" />
-                {cart.map((item) => <div className="receipt-line" key={item.id}><span>{item.qty} × {item.name}</span><strong>{formatRupees(item.price * item.qty)}</strong></div>)}
+                {cart.map((item) => <div className="receipt-line" key={item.id}><span>{item.qty} × <span className={font === 'Noto Sans Devanagari' ? 'hindi-item-name' : undefined}>{getInvoiceItemName(item.name, font === 'Noto Sans Devanagari')}</span></span><strong>{formatRupees(item.price * item.qty)}</strong></div>)}
                 {cart.length === 0 && <p className="receipt-empty">Sale items will appear here</p>}
                 <div className="receipt-rule" />
                 <div className="receipt-total"><span>Subtotal</span><strong>{formatRupees(subtotal)}</strong></div>
-                <div className="receipt-total"><span>Tax ({taxRate}%)</span><strong>{formatRupees(tax)}</strong></div>
                 <div className="receipt-grand"><span>TOTAL</span><strong>{formatRupees(total)}</strong></div>
                 <p className="receipt-footer">Thank you for your business</p>
               </div>
@@ -512,7 +543,7 @@ function App() {
 
         {page === 'templates' && (
           <section className="content">
-            <div className="template-toolbar"><div><span className="eyebrow">DESIGN LIBRARY</span><h2>Choose a receipt style</h2></div><label>Font family<select value={font} onChange={(e) => setFont(e.target.value)}><option>Roboto</option><option>Arial</option><option>Georgia</option><option>Times New Roman</option><option>Courier New</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option><option>Open Sans</option><option>Lato</option></select></label></div>
+            <div className="template-toolbar"><div><span className="eyebrow">DESIGN LIBRARY</span><h2>Choose a receipt style</h2></div><label>Font family<select value={font} onChange={(e) => setFont(e.target.value)}><option>Roboto</option><option>Arial</option><option>Georgia</option><option>Times New Roman</option><option>Courier New</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option><option>Open Sans</option><option>Lato</option><option>Noto Sans Devanagari</option></select></label></div>
             <div className="template-grid">
               {templateNames.map((name, index) => (
                 <button className={template === index ? 'template-card active' : 'template-card'} key={name} onClick={() => setTemplate(index)}>
@@ -520,7 +551,7 @@ function App() {
                     <div className="mini-brand"><strong>{selectedRestaurant?.name || 'Restaurant name'}</strong><small>{selectedRestaurant?.city || 'Business location'}</small></div>
                     <div className="mini-meta"><span>{invoiceNumber || 'Receipt number'}</span><span>{formatBillDate(billDate)}</span></div>
                     <div className="mini-items">
-                      {cart.slice(0, 3).map((item) => <div key={item.id}><span>{item.qty} × {item.name}</span><b>{formatRupees(item.price * item.qty)}</b></div>)}
+                      {cart.slice(0, 3).map((item) => <div key={item.id}><span>{item.qty} × <span className={font === 'Noto Sans Devanagari' ? 'hindi-item-name' : undefined}>{getInvoiceItemName(item.name, font === 'Noto Sans Devanagari')}</span></span><b>{formatRupees(item.price * item.qty)}</b></div>)}
                       {cart.length === 0 && <small className="template-empty">Add sale items to preview</small>}
                     </div>
                     <div className="mini-total"><span>TOTAL</span><b>{cart.length ? formatRupees(total) : '—'}</b></div>
@@ -536,7 +567,31 @@ function App() {
         {page === 'history' && (
           <section className="content">
             <div className="section-heading"><div><span className="eyebrow">LOCAL HISTORY</span><h2>Saved invoices</h2></div></div>
-            {savedDrafts.length === 0 ? <div className="empty-history"><ReceiptText size={36} /><h3>No saved invoices yet</h3><p>Enter a real sale and save the invoice draft to find it here.</p><button className="primary" onClick={() => setPage('editor')}>Create invoice</button></div> : <div className="draft-list">{savedDrafts.map((draft) => <article key={draft.id}><div className="draft-icon"><ReceiptText size={20} /></div><div><h3>{draft.restaurant}</h3><p>{draft.invoiceNumber || 'Receipt'} · {new Date(draft.createdAt).toLocaleString('en-IN')}</p></div><strong>{formatRupees(draft.total)}</strong><button onClick={() => { setCart(draft.cart); setInvoiceNumber(draft.invoiceNumber); setCustomer(draft.customer); setTaxRate(draft.taxRate); setDiscount(draft.discount); setDiscountType(draft.discountType); setDelivery(draft.delivery); setPackaging(draft.packaging); setBillDate(draft.billDate || draft.createdAt.slice(0, 10)); setSelectedRestaurant({ id: draft.id, name: draft.restaurant, city: draft.restaurantCity, address: draft.restaurantAddress, category: 'Restaurant', source: 'real' }); setPage('editor') }}>Open <ArrowRight size={15} /></button></article>)}</div>}
+            {savedDrafts.length === 0 ? (
+              <div className="empty-history"><ReceiptText size={36} /><h3>No saved invoices yet</h3><p>Enter a real sale and save the invoice draft to find it here.</p><button className="primary" onClick={() => setPage('editor')}>Create invoice</button></div>
+            ) : (
+              <div className="draft-list">
+                {savedDrafts.map((draft) => (
+                  <article key={draft.id}>
+                    <div className="draft-icon"><ReceiptText size={20} /></div>
+                    <div><h3>{draft.restaurant}</h3><p>{draft.invoiceNumber || 'Receipt'} · {new Date(draft.createdAt).toLocaleString('en-IN')}</p></div>
+                    <strong>{formatRupees(draft.total)}</strong>
+                    <button onClick={() => {
+                      setCart(draft.cart)
+                      setInvoiceNumber(draft.invoiceNumber)
+                      setCustomer(draft.customer)
+                      setDiscount(draft.discount)
+                      setDiscountType(draft.discountType)
+                      setDelivery(draft.delivery)
+                      setPackaging(draft.packaging)
+                      setBillDate(draft.billDate || draft.createdAt.slice(0, 10))
+                      setSelectedRestaurant({ id: draft.id, name: draft.restaurant, city: draft.restaurantCity, address: draft.restaurantAddress, category: 'Restaurant', source: 'real' })
+                      setPage('editor')
+                    }}>Open <ArrowRight size={15} /></button>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         )}
       </main>
