@@ -101,10 +101,22 @@ function readSavedDrafts(): Draft[] {
 }
 
 const templateNames = [
-  'Classic Restaurant', 'Compact POS', 'Modern Cafe', 'Indian Street Food',
-  'Minimal', 'Premium Restaurant', 'Vintage', 'Modern Retail', 'Thermal POS', 'Elegant Bill',
+  'Payment Receipt', 'Event Registration', 'Sidebar Invoice', 'Classic Invoice',
+  'Compact Sales', 'Sales Receipt', 'Vintage Market', 'Modern Retail', 'Thermal POS', 'Elegant Invoice',
 ]
-const templateStyles = ['classic', 'compact', 'cafe', 'street', 'minimal', 'premium', 'vintage', 'retail', 'thermal', 'elegant']
+const receiptItemColumns = [
+  ['ITEM', 'AMOUNT'],
+  ['QTY', 'DESCRIPTION', 'AMOUNT'],
+  ['DESCRIPTION', 'QTY', 'UNIT PRICE', 'TOTAL'],
+  ['ITEM NO.', 'DESCRIPTION', 'QTY', 'UNIT PRICE', 'TOTAL'],
+  ['ITEM / SERVICE', 'QTY', 'ITEM COST', 'TOTAL'],
+  ['ITEM', 'QTY', 'PRICE', 'AMOUNT'],
+  ['DESCRIPTION', 'COUNT', 'LINE TOTAL'],
+  ['PRODUCT', 'DETAILS', 'AMOUNT'],
+  ['ITEM / QTY', 'AMOUNT'],
+  ['DESCRIPTION', 'QTY', 'AMOUNT'],
+]
+const templateStyles = ['classic', 'compact', 'cafe', 'classic', 'minimal', 'retail', 'vintage', 'retail', 'thermal', 'elegant']
 const fontStacks: Record<string, string> = {
   Arial: 'Arial, sans-serif',
   Georgia: 'Georgia, serif',
@@ -367,7 +379,35 @@ function App() {
     }
   }
 
-  const receiptStyle = `receipt ${templateStyles[template]}`
+  const receiptStyle = `receipt ${templateStyles[template]} receipt-layout-${template}`
+  const getReceiptItemValues = (item: CartItem, itemIndex: number, templateIndex = template) => {
+    const itemName = getInvoiceItemName(item.name, font === 'Noto Sans Devanagari')
+    const lineTotal = formatRupees(item.price * item.qty)
+    const unitPrice = formatRupees(item.price)
+    switch (templateIndex) {
+      case 0: return [`${item.qty} * ${itemName}`, lineTotal]
+      case 1: return [String(item.qty), itemName, lineTotal]
+      case 2: return [itemName, String(item.qty), unitPrice, lineTotal]
+      case 3: return [`${itemIndex + 1}`.padStart(3, '0'), itemName, String(item.qty), unitPrice, lineTotal]
+      case 4: return [itemName, String(item.qty), unitPrice, lineTotal]
+      case 5: return [itemName, String(item.qty), unitPrice, lineTotal]
+      case 6: return [itemName, `${item.qty} pcs`, lineTotal]
+      case 7: return [itemName, `Qty ${item.qty} · ${unitPrice}`, lineTotal]
+      case 8: return [`${itemName}  x  ${item.qty}`, lineTotal]
+      default: return [itemName, `${item.qty} ×`, lineTotal]
+    }
+  }
+  const renderReceiptItems = (mini = false, templateIndex = template) => (
+    <div className={`${mini ? 'mini-items' : 'receipt-items'} item-layout-${templateIndex}`}>
+      <div className={mini ? 'mini-table-head' : 'receipt-table-head'}>{receiptItemColumns[templateIndex].map((label) => <span key={label}>{label}</span>)}</div>
+      {cart.slice(0, mini ? 3 : undefined).map((item, itemIndex) => (
+        <div className="receipt-table-row" key={item.id}>
+          {getReceiptItemValues(item, itemIndex, templateIndex).map((value, cellIndex) => <span className={`receipt-cell receipt-cell-${cellIndex}`} key={cellIndex}>{value}</span>)}
+        </div>
+      ))}
+      {cart.length === 0 && <small className="template-empty">{mini ? 'Add sale items to preview' : 'Sale items will appear here'}</small>}
+    </div>
+  )
 
   return (
     <div className="app-shell">
@@ -523,17 +563,33 @@ function App() {
             <div className="preview-float">
               <span>LIVE RECEIPT PREVIEW</span>
               <div className={receiptStyle} ref={receiptRef} style={{ fontFamily }}>
-                <h3>{selectedRestaurant?.name || 'Restaurant name'}</h3>
-                <p>{selectedRestaurant?.address || 'Business address'}</p>
+                {template === 2 && <aside className="receipt-sidebar"><span className="receipt-logo">{(selectedRestaurant?.name || 'R').slice(0, 1)}</span><strong>{selectedRestaurant?.name || 'Restaurant name'}</strong><small>{selectedRestaurant?.address || 'Business address'}</small><small>{selectedRestaurant?.city || 'Business location'}</small></aside>}
+                <div className={`receipt-titlebar receipt-titlebar-${template}`}>
+                  <span>{template === 0 ? 'PAYMENT RECEIPT' : template === 1 ? 'PAYMENT RECEIPT' : template === 3 ? 'INVOICE' : template === 4 ? 'SALES RECEIPT' : template === 7 ? 'RETAIL RECEIPT' : 'RECEIPT'}</span>
+                  {template === 1 && <strong>{selectedRestaurant?.name || 'Business name'}</strong>}
+                </div>
+                <header className="receipt-head">
+                  <div className="receipt-identity">
+                    <span className="receipt-kicker">{template === 1 ? 'EVENT / BUSINESS' : 'FROM'}</span>
+                    <h3>{selectedRestaurant?.name || 'Restaurant name'}</h3>
+                    <p>{selectedRestaurant?.address || 'Business address'}</p>
+                  </div>
+                  <div className="receipt-meta">
+                    <span><small>RECEIPT NO.</small><strong>{invoiceNumber || '—'}</strong></span>
+                    <span><small>DATE</small><strong>{formatBillDate(billDate)}</strong></span>
+                  </div>
+                </header>
+                {template === 0 && <div className="receipt-payment-fields"><span><small>RECEIVED FROM</small><strong>{customer || 'Walk-in customer'}</strong></span><span><small>PAYMENT FOR</small><strong>{cart.length ? `${cart.length} sale item${cart.length === 1 ? '' : 's'}` : 'Sale items'}</strong></span></div>}
+                {template === 1 && <div className="receipt-event-strip"><span><small>CUSTOMER</small><strong>{customer || 'Walk-in customer'}</strong></span><span><small>RECEIPT NO.</small><strong>{invoiceNumber || '—'}</strong></span><span><small>DATE</small><strong>{formatBillDate(billDate)}</strong></span></div>}
+                {template !== 0 && template !== 1 && customer && <div className="receipt-customer"><small>{template === 2 || template === 5 ? 'BILL TO' : 'CUSTOMER'}</small><strong>{customer}</strong></div>}
                 <div className="receipt-rule" />
-                <div className="receipt-meta"><span>Receipt: {invoiceNumber || '—'}</span><span>{formatBillDate(billDate)}</span></div>
-                {customer && <div className="receipt-meta"><span>Customer: {customer}</span></div>}
+                {renderReceiptItems()}
                 <div className="receipt-rule" />
-                {cart.map((item) => <div className="receipt-line" key={item.id}><span>{item.qty} × <span className={font === 'Noto Sans Devanagari' ? 'hindi-item-name' : undefined}>{getInvoiceItemName(item.name, font === 'Noto Sans Devanagari')}</span></span><strong>{formatRupees(item.price * item.qty)}</strong></div>)}
-                {cart.length === 0 && <p className="receipt-empty">Sale items will appear here</p>}
-                <div className="receipt-rule" />
-                <div className="receipt-total"><span>Subtotal</span><strong>{formatRupees(subtotal)}</strong></div>
-                <div className="receipt-grand"><span>TOTAL</span><strong>{formatRupees(total)}</strong></div>
+                <div className="receipt-summary">
+                  <div className="receipt-total"><span>Subtotal</span><strong>{formatRupees(subtotal)}</strong></div>
+                  <div className="receipt-grand"><span>TOTAL</span><strong>{formatRupees(total)}</strong></div>
+                </div>
+                {template === 0 && <div className="receipt-signature"><span>Received by</span><i>Sign</i></div>}
                 <p className="receipt-footer">Thank you for your business</p>
               </div>
               <div className="export-actions"><button onClick={exportPdf}><Download size={16} /> PDF</button><button onClick={exportPng}><Download size={16} /> PNG</button><button onClick={() => { if (validateSale()) window.print() }}><Printer size={16} /> Print</button></div>
@@ -549,13 +605,13 @@ function App() {
                 <button className={template === index ? 'template-card active' : 'template-card'} key={name} onClick={() => setTemplate(index)}>
                   <div className={`mini-receipt template-${index}`} style={{ fontFamily }}>
                     <div className="mini-brand"><strong>{selectedRestaurant?.name || 'Restaurant name'}</strong><small>{selectedRestaurant?.city || 'Business location'}</small></div>
-                    <div className="mini-meta"><span>{invoiceNumber || 'Receipt number'}</span><span>{formatBillDate(billDate)}</span></div>
-                    <div className="mini-items">
-                      {cart.slice(0, 3).map((item) => <div key={item.id}><span>{item.qty} × <span className={font === 'Noto Sans Devanagari' ? 'hindi-item-name' : undefined}>{getInvoiceItemName(item.name, font === 'Noto Sans Devanagari')}</span></span><b>{formatRupees(item.price * item.qty)}</b></div>)}
-                      {cart.length === 0 && <small className="template-empty">Add sale items to preview</small>}
+                    <div className="mini-content">
+                      <div className="mini-meta"><span>{invoiceNumber || 'Receipt number'}</span><span>{formatBillDate(billDate)}</span></div>
+                      {index === 0 && <small className="mini-payment">RECEIVED FROM · {customer || 'Walk-in customer'}</small>}
+                      {renderReceiptItems(true, index)}
+                      <div className="mini-total"><span>TOTAL</span><b>{cart.length ? formatRupees(total) : '—'}</b></div>
+                      <small className="mini-thanks">Receipt layout preview</small>
                     </div>
-                    <div className="mini-total"><span>TOTAL</span><b>{cart.length ? formatRupees(total) : '—'}</b></div>
-                    <small className="mini-thanks">Receipt layout preview</small>
                   </div>
                   <div className="template-name"><span>{String(index + 1).padStart(2, '0')}</span><strong>{name}</strong>{template === index && <Check size={16} />}</div>
                 </button>
