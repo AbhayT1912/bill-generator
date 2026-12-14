@@ -82,7 +82,7 @@ Never use `git add -f .env`, and do not paste the MongoDB URI into source code o
    | `MONGODB_URI` | The Atlas connection string from step 1 | Production |
 
    Do not prefix it with `VITE_`; it must remain a server-only secret. For Preview, use a separate test database URI if you want preview deployments to save invoices. No Google, Nominatim, or Overpass API key is required.
-4. Click **Deploy**. The included Vercel function routes `/api/*` to the Express API, while Vercel serves the Vite build.
+4. Click **Deploy**. The included Vercel function and explicit rewrites route the app's API paths to Express, while Vercel serves the Vite build.
 
 ### 5. Verify the deployment
 

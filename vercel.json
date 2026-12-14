@@ -9,6 +9,22 @@
   },
   "rewrites": [
     {
+      "source": "/api/health",
+      "destination": "/api/handler?__route=health"
+    },
+    {
+      "source": "/api/places/search",
+      "destination": "/api/handler?__route=places"
+    },
+    {
+      "source": "/api/bills",
+      "destination": "/api/handler?__route=bills"
+    },
+    {
+      "source": "/api/templates",
+      "destination": "/api/handler?__route=templates"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
