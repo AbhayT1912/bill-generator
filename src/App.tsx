@@ -19,7 +19,7 @@ import './App.css'
 
 type CartItem = { id: string; name: string; category: string; price: number; qty: number }
 type Restaurant = { id: string; name: string; city: string; address: string; category: string; rating?: number; source: 'real' | 'starter'; starterName?: string; externalPlaceId?: string; attribution?: string; attributionUrl?: string }
-type Draft = { id: string; restaurant: string; restaurantCity: string; restaurantAddress: string; invoiceNumber: string; customer: string; template: string; total: number; taxRate: number; discount: number; discountType: 'fixed' | 'percent'; delivery: number; packaging: number; createdAt: string; cart: CartItem[] }
+type Draft = { id: string; restaurant: string; restaurantCity: string; restaurantAddress: string; invoiceNumber: string; customer: string; template: string; total: number; taxRate: number; discount: number; discountType: 'fixed' | 'percent'; delivery: number; packaging: number; billDate?: string; createdAt: string; cart: CartItem[] }
 
 const starterBusinessNames = [
   'Indori Zaika Corner', 'Malwa Snacks House', 'Chatori Gali Cafe', 'Poha Junction',
@@ -84,6 +84,11 @@ const fontStacks: Record<string, string> = {
 }
 
 const formatRupees = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(paise / 100)
+const getTodayDate = () => {
+  const today = new Date()
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+}
+const formatBillDate = (date: string) => date ? new Date(`${date}T00:00:00`).toLocaleDateString('en-IN') : '—'
 
 function App() {
   const [page, setPage] = useState<'discovery' | 'editor' | 'templates' | 'history'>('discovery')
@@ -112,7 +117,7 @@ function App() {
   const [savedDrafts, setSavedDrafts] = useState<Draft[]>(readSavedDrafts)
   const [toast, setToast] = useState('')
   const receiptRef = useRef<HTMLDivElement>(null)
-  const [billDate, setBillDate] = useState(() => new Date())
+  const [billDate, setBillDate] = useState(getTodayDate)
 
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0)
   const discountPaise = discountType === 'percent'
@@ -227,7 +232,7 @@ function App() {
     setDiscount(0)
     setDelivery(0)
     setPackaging(0)
-    setBillDate(new Date())
+    setBillDate(getTodayDate())
     setPage('editor')
     setToast('Enter the actual sale details')
   }
@@ -243,6 +248,10 @@ function App() {
     }
     if (!cart.length) {
       setToast('Add the items from the actual sale first')
+      return false
+    }
+    if (!billDate) {
+      setToast('Enter the bill date first')
       return false
     }
     if (cart.some((item) => !Number.isInteger(item.price) || item.price <= 0 || !Number.isInteger(item.qty) || item.qty <= 0)) {
@@ -268,6 +277,7 @@ function App() {
       discountType,
       delivery,
       packaging,
+      billDate,
       createdAt: new Date().toISOString(),
       cart,
     }
@@ -416,6 +426,7 @@ function App() {
                   <label>Restaurant name<input value={selectedRestaurant?.name || ''} onChange={(e) => updateRestaurant({ name: e.target.value })} /></label>
                   <label>Customer name<input value={customer} onChange={(e) => setCustomer(e.target.value)} /></label>
                   <label>Invoice / receipt no.<input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} /></label>
+                  <label>Bill date<input type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} /></label>
                   <label>City<input value={selectedRestaurant?.city || ''} onChange={(e) => updateRestaurant({ city: e.target.value })} /></label>
                   <label>Business address<input value={selectedRestaurant?.address || ''} onChange={(e) => updateRestaurant({ address: e.target.value })} /></label>
                 </div>
@@ -483,7 +494,7 @@ function App() {
                 <h3>{selectedRestaurant?.name || 'Restaurant name'}</h3>
                 <p>{selectedRestaurant?.address || 'Business address'}</p>
                 <div className="receipt-rule" />
-                <div className="receipt-meta"><span>Receipt: {invoiceNumber || '—'}</span><span>{billDate.toLocaleDateString('en-IN')}</span></div>
+                <div className="receipt-meta"><span>Receipt: {invoiceNumber || '—'}</span><span>{formatBillDate(billDate)}</span></div>
                 {customer && <div className="receipt-meta"><span>Customer: {customer}</span></div>}
                 <div className="receipt-rule" />
                 {cart.map((item) => <div className="receipt-line" key={item.id}><span>{item.qty} × {item.name}</span><strong>{formatRupees(item.price * item.qty)}</strong></div>)}
@@ -507,7 +518,7 @@ function App() {
                 <button className={template === index ? 'template-card active' : 'template-card'} key={name} onClick={() => setTemplate(index)}>
                   <div className={`mini-receipt template-${index}`} style={{ fontFamily }}>
                     <div className="mini-brand"><strong>{selectedRestaurant?.name || 'Restaurant name'}</strong><small>{selectedRestaurant?.city || 'Business location'}</small></div>
-                    <div className="mini-meta"><span>{invoiceNumber || 'Receipt number'}</span><span>{billDate.toLocaleDateString('en-IN')}</span></div>
+                    <div className="mini-meta"><span>{invoiceNumber || 'Receipt number'}</span><span>{formatBillDate(billDate)}</span></div>
                     <div className="mini-items">
                       {cart.slice(0, 3).map((item) => <div key={item.id}><span>{item.qty} × {item.name}</span><b>{formatRupees(item.price * item.qty)}</b></div>)}
                       {cart.length === 0 && <small className="template-empty">Add sale items to preview</small>}
@@ -525,7 +536,7 @@ function App() {
         {page === 'history' && (
           <section className="content">
             <div className="section-heading"><div><span className="eyebrow">LOCAL HISTORY</span><h2>Saved invoices</h2></div></div>
-            {savedDrafts.length === 0 ? <div className="empty-history"><ReceiptText size={36} /><h3>No saved invoices yet</h3><p>Enter a real sale and save the invoice draft to find it here.</p><button className="primary" onClick={() => setPage('editor')}>Create invoice</button></div> : <div className="draft-list">{savedDrafts.map((draft) => <article key={draft.id}><div className="draft-icon"><ReceiptText size={20} /></div><div><h3>{draft.restaurant}</h3><p>{draft.invoiceNumber || 'Receipt'} · {new Date(draft.createdAt).toLocaleString('en-IN')}</p></div><strong>{formatRupees(draft.total)}</strong><button onClick={() => { setCart(draft.cart); setInvoiceNumber(draft.invoiceNumber); setCustomer(draft.customer); setTaxRate(draft.taxRate); setDiscount(draft.discount); setDiscountType(draft.discountType); setDelivery(draft.delivery); setPackaging(draft.packaging); setBillDate(new Date(draft.createdAt)); setSelectedRestaurant({ id: draft.id, name: draft.restaurant, city: draft.restaurantCity, address: draft.restaurantAddress, category: 'Restaurant', source: 'real' }); setPage('editor') }}>Open <ArrowRight size={15} /></button></article>)}</div>}
+            {savedDrafts.length === 0 ? <div className="empty-history"><ReceiptText size={36} /><h3>No saved invoices yet</h3><p>Enter a real sale and save the invoice draft to find it here.</p><button className="primary" onClick={() => setPage('editor')}>Create invoice</button></div> : <div className="draft-list">{savedDrafts.map((draft) => <article key={draft.id}><div className="draft-icon"><ReceiptText size={20} /></div><div><h3>{draft.restaurant}</h3><p>{draft.invoiceNumber || 'Receipt'} · {new Date(draft.createdAt).toLocaleString('en-IN')}</p></div><strong>{formatRupees(draft.total)}</strong><button onClick={() => { setCart(draft.cart); setInvoiceNumber(draft.invoiceNumber); setCustomer(draft.customer); setTaxRate(draft.taxRate); setDiscount(draft.discount); setDiscountType(draft.discountType); setDelivery(draft.delivery); setPackaging(draft.packaging); setBillDate(draft.billDate || draft.createdAt.slice(0, 10)); setSelectedRestaurant({ id: draft.id, name: draft.restaurant, city: draft.restaurantCity, address: draft.restaurantAddress, category: 'Restaurant', source: 'real' }); setPage('editor') }}>Open <ArrowRight size={15} /></button></article>)}</div>}
           </section>
         )}
       </main>
