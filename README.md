@@ -18,6 +18,10 @@ Replace starter business details with the restaurant's actual information and co
 
 Set `MONGODB_URI` to persist invoice drafts in MongoDB. Without MongoDB, drafts are stored in the browser on that device.
 
+## Print on a portable thermal printer
+
+The **Print** action uses the device's browser print dialog, so it works with portable thermal printers that are paired with the device and available as a system printer. Choose **58 mm** or **80 mm** paper beside the print action, select the matching paper size in the printer settings, and use the **Thermal POS** receipt design for the most compact layout. The application does not currently connect directly to a printer over Bluetooth; direct printing support depends on the printer model and the device/browser.
+
 ## Build
 
 ```powershell

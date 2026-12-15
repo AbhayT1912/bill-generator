@@ -163,6 +163,7 @@ function App() {
   const [menuCategory, setMenuCategory] = useState('All')
   const [savedDrafts, setSavedDrafts] = useState<Draft[]>(readSavedDrafts)
   const [toast, setToast] = useState('')
+  const [thermalPaperWidth, setThermalPaperWidth] = useState<'58' | '80'>('80')
   const receiptRef = useRef<HTMLDivElement>(null)
   const [billDate, setBillDate] = useState(getTodayDate)
 
@@ -410,7 +411,7 @@ function App() {
   )
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-paper-width={thermalPaperWidth}>
       <aside className="sidebar">
         <button className="brand" onClick={() => setPage('discovery')}>
           <span className="brand-mark"><ReceiptText size={21} /></span>
@@ -592,7 +593,8 @@ function App() {
                 {template === 0 && <div className="receipt-signature"><span>Received by</span><i>Sign</i></div>}
                 <p className="receipt-footer">Thank you for your business</p>
               </div>
-              <div className="export-actions"><button onClick={exportPdf}><Download size={16} /> PDF</button><button onClick={exportPng}><Download size={16} /> PNG</button><button onClick={() => { if (validateSale()) window.print() }}><Printer size={16} /> Print</button></div>
+              <div className="export-actions"><button onClick={exportPdf}><Download size={16} /> PDF</button><button onClick={exportPng}><Download size={16} /> PNG</button><label className="paper-width-control">Paper<select aria-label="Thermal paper width" value={thermalPaperWidth} onChange={(event) => setThermalPaperWidth(event.target.value === '58' ? '58' : '80')}><option value="58">58 mm</option><option value="80">80 mm</option></select></label><button title="Choose your connected printer in the print dialog" onClick={() => { if (validateSale()) window.print() }}><Printer size={16} /> Print</button></div>
+              <p className="print-note">Pair/install your printer on this device, then select it in the print dialog. Thermal POS layout is recommended.</p>
             </div>
           </section>
         )}
